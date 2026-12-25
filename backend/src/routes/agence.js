@@ -75,7 +75,7 @@ agenceRouter.put('/agence', requireAuth, async (req, res) => {
   try {
     if (await estCompteDemo(req.userId)) {
       return res.status(403).json({
-        error: "Le compte de démonstration est partagé : son nom et son logo ne peuvent pas être modifiés.",
+        error: "Démonstration : le nom et le logo ne peuvent pas être modifiés.",
       })
     }
     const champs = []

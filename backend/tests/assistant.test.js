@@ -1,5 +1,5 @@
 // Assistant de l'écran de résultat et version retenue (docs/plans/2026-11-18-ecran-resultat.md, § 3).
-// Le compte Anthropic n'a plus de crédit : le modèle est TOUJOURS simulé ici. Ce qui
+// Le modèle est TOUJOURS simulé ici : aucun appel payant pendant les tests. Ce qui
 // compte : les cloisons entre comptes, les plafonds, la revérification de chaque
 // réécriture et le choix de la version par identifiant d'échange uniquement.
 import { jest } from '@jest/globals'
@@ -291,7 +291,7 @@ describe('compte de démonstration', () => {
     const demo = await request(app).post('/api/auth/demo')
     if (demo.status !== 200) return  // pas de compte de démo dans cette base : rien à vérifier
     const t = demo.body.accessToken
-    const demoId = (await query('SELECT id FROM users WHERE email = $1', [(process.env.DEMO_EMAIL || 'demo@regulai.fr').toLowerCase()])).rows[0].id
+    const demoId = JSON.parse(Buffer.from(t.split('.')[1], 'base64url')).sub
     const id = await nouvelleAnalyse(demoId)
     try {
       const h = await request(app).get(`/api/analyses/${id}/assistant`).set(auth(t))

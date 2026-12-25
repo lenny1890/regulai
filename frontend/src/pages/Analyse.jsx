@@ -438,7 +438,7 @@ function SelecteurCampagne({ campagnes, valeur, onChange, onCreer, creationPossi
   )
 }
 
-function InputView({ text, setText, channel, setChannel, onSubmit, loading, draftRestored, onDismissDraft, fileInputRef, onPdfImport, onShowTemplates, onExemple, erreur, onReessayer, onFermerErreur, dossiers, dossierId, setDossierId, onCreerDossier, campagnes, campagneId, setCampagneId, onCreerCampagne, creationCampagnePossible, creationCampagneDemandee }) {
+function InputView({ text, setText, channel, setChannel, onSubmit, loading, draftRestored, onDismissDraft, fileInputRef, onPdfImport, onShowTemplates, onExemple, erreur, onReessayer, onFermerErreur, dossiers, dossierId, setDossierId, onCreerDossier, campagnes, campagneId, setCampagneId, onCreerCampagne, creationCampagnePossible, creationCampagneDemandee, demo }) {
   const [editorFocused, setEditorFocused] = useState(false)
   const estMobile = useEstMobile()
   const detectedId = detectChannel(text)
@@ -712,6 +712,7 @@ function InputView({ text, setText, channel, setChannel, onSubmit, loading, draf
 
           <p style={{ fontSize: 11, color: 'var(--color-muted)', margin: '10px 2px 0', lineHeight: 1.5 }}>
             L'analyse prend environ 40 secondes. Vous obtenez un verdict, la version corrigée prête à envoyer et les questions à poser à votre client.
+            {demo && ' Démonstration : vos textes ne sont visibles que par vous et sont effacés au bout de 7 jours environ.'}
           </p>
         </div>
 
@@ -1483,6 +1484,7 @@ export default function Analyse() {
             campagneId={campagneId}
             setCampagneId={changerCampagne}
             onCreerCampagne={creerCampagne}
+            demo={Boolean(agence?.demo)}
             creationCampagnePossible={Boolean(agence) && !agence.demo}
             creationCampagneDemandee={searchParams.get('campagne') === 'nouvelle'}
             onReessayer={submitAnalysis}

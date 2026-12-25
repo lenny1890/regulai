@@ -231,12 +231,11 @@ describe('API du dossier de diligence', () => {
     expect(r.status).toBe(404)
   })
 
-  it("refuse toute écriture de dossier depuis le compte de démonstration partagé", async () => {
+  it("refuse toute écriture de dossier depuis le compte de démonstration", async () => {
     const demo = await request(app).post('/api/auth/demo')
     if (demo.status !== 200) return  // pas de compte de démo dans cette base
     const t = demo.body.accessToken
-    const u = await query("SELECT id FROM users WHERE email = $1", [process.env.DEMO_EMAIL || 'demo@regulai.fr'])
-    const camp = await analyse(u.rows[0].id, 'email')
+    const camp = await analyse(JSON.parse(Buffer.from(t.split('.')[1], 'base64url')).sub, 'email')
     try {
       const corps = { segment: 'b2b', reponses: {} }
       expect((await request(app).put(`/api/analyses/${camp}/diligence`).set('Authorization', `Bearer ${t}`).send(corps)).status).toBe(403)

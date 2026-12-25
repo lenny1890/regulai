@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
 import { query } from '../db.js'
+import { DEMO_EMAIL, creerVisiteur, estEmailVisiteur } from '../lib/demo.js'
 
 export const authRouter = Router()
 
@@ -35,6 +36,7 @@ authRouter.post('/register', async (req, res) => {
   if (!email || !password || password.length < 8) {
     return res.status(400).json({ error: 'Email et mot de passe requis (8 chars min)' })
   }
+  if (estEmailVisiteur(email)) return res.status(400).json({ error: 'Adresse email invalide' })
   try {
     const hash = await bcrypt.hash(password, 12)
     const result = await query(
@@ -74,16 +76,10 @@ authRouter.post('/login', async (req, res) => {
   }
 })
 
-// Session d'essai sans inscription.
+// Session d'essai sans inscription : on clique sur « Essayer », on analyse. Chaque
+// appel crée un compte temporaire propre au visiteur (cf. lib/demo.js).
 //
-// Le site public doit permettre d'essayer l'outil immédiatement : on clique sur
-// « Essayer », on analyse. Cette route délivre un jeton pour le compte de démo
-// partagé, sans qu'aucun identifiant n'ait à être embarqué dans le bundle du
-// frontend (un mot de passe côté client serait public par construction).
-//
-// À désactiver en posant DEMO_MODE=false le jour où l'on remet une vraie
-// inscription — la route disparaît alors complètement.
-const DEMO_EMAIL = (process.env.DEMO_EMAIL || 'demo@regulai.fr').toLowerCase().trim()
+// À désactiver en posant DEMO_MODE=false le jour où l'on remet une vraie inscription.
 const DEMO_MODE = process.env.DEMO_MODE !== 'false'
 
 authRouter.post('/demo', async (req, res) => {
@@ -91,18 +87,17 @@ authRouter.post('/demo', async (req, res) => {
     return res.status(404).json({ error: 'Mode démo désactivé' })
   }
   try {
-    const result = await query('SELECT id FROM users WHERE email = $1', [DEMO_EMAIL])
-    const user = result.rows[0]
-    if (!user) {
-      // Le compte est normalement créé par `npm run seed`. S'il manque, on ne
-      // l'invente pas ici : mieux vaut une erreur lisible qu'un compte fantôme
-      // sans les analyses d'exemple qui font tout l'intérêt de la démo.
+    // Sans le compte du seed, le plafond du jour ne peut pas être compté : on refuse.
+    const modele = await query('SELECT 1 FROM users WHERE email = $1', [DEMO_EMAIL])
+    if (!modele.rows[0]) {
       return res.status(503).json({ error: "Compte de démonstration indisponible" })
     }
-    const accessToken = signAccess(user.id)
-    await createRefreshToken(user.id, res)
+    const userId = await creerVisiteur()
+    const accessToken = signAccess(userId)
+    await createRefreshToken(userId, res)
     res.json({ accessToken, demo: true })
-  } catch {
+  } catch (err) {
+    console.error('[demo] ouverture de session :', err.message)
     res.status(500).json({ error: 'Erreur serveur' })
   }
 })
@@ -113,8 +108,11 @@ authRouter.post('/refresh', async (req, res) => {
   try {
     const hash = crypto.createHash('sha256').update(token).digest('hex')
     const result = await query(
-      'SELECT id, user_id FROM refresh_tokens WHERE token_hash = $1 AND revoked = false AND expires_at > NOW()',
-      [hash]
+      // Les sessions ouvertes sur l'ancien compte partagé ne sont plus renouvelées :
+      // elles donnaient accès aux textes de tous les visiteurs.
+      `SELECT r.id, r.user_id FROM refresh_tokens r JOIN users u ON u.id = r.user_id
+        WHERE r.token_hash = $1 AND r.revoked = false AND r.expires_at > NOW() AND u.email <> $2`,
+      [hash, DEMO_EMAIL]
     )
     if (!result.rows[0]) return res.status(401).json({ error: 'Token invalide ou expiré' })
     const { id, user_id } = result.rows[0]

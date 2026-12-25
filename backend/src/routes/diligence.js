@@ -12,9 +12,8 @@ import {
 // depuis un autre compte, même avec un identifiant forgé.
 export const diligenceRouter = Router()
 
-// Le compte de démonstration est partagé : ce qu'un visiteur enregistrerait (pièces,
-// emplacements, notes de décision) serait vu par tous les suivants. Il passe par
-// POST /diligence/evaluer, qui calcule sans rien enregistrer.
+// La démonstration n'enregistre pas de dossier : elle passe par POST /diligence/evaluer,
+// qui calcule sans rien conserver.
 const demoLectureSeule = refuserCompteDemo(
   "Compte de démonstration : le dossier est calculé mais pas enregistré. Créez un compte pour conserver vos dossiers."
 )

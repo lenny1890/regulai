@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { requireAuth } from '../middleware/auth.js'
 import { pool, query } from '../db.js'
 import { estUuid } from '../lib/validation.js'
-import { estCompteDemo } from '../lib/demo.js'
+import { estCompteDemo, reserverAppelDemo, MESSAGE_QUOTA_DEMO } from '../lib/demo.js'
 import { repondreErreurModele } from '../lib/erreursModele.js'
 import { analyseAvecClaude, assistantAvecClaude } from '../services/analyseClaude.js'
 import { sourceDe } from '../services/referentiel.js'
@@ -20,7 +20,7 @@ import { faitsAjoutes } from '../../../frontend/src/lib/faitsAjoutes.js'
 export const assistantRouter = Router()
 
 const MAX_REECRITURES = 5
-// Compte de démonstration partagé : chaque réécriture coûte deux appels au modèle.
+// Démonstration : chaque réécriture coûte deux appels au modèle.
 const MAX_REECRITURES_DEMO = 2
 const MAX_MESSAGES = 30
 const MESSAGE_MAX = 1000
@@ -186,7 +186,8 @@ assistantRouter.post('/analyses/:id/assistant', requireAuth, async (req, res) =>
   try {
     const analyse = await chargerAnalyse(req.params.id, req.userId)
     if (!analyse) return res.status(404).json({ error: 'Analyse introuvable' })
-    const max = (await estCompteDemo(req.userId)) ? MAX_REECRITURES_DEMO : MAX_REECRITURES
+    const demo = await estCompteDemo(req.userId)
+    const max = demo ? MAX_REECRITURES_DEMO : MAX_REECRITURES
 
     // Contrôle avant l'appel au modèle : rien n'est dépensé pour une demande refusée.
     const avant = await compter(query, analyse.id, req.userId)
@@ -201,6 +202,7 @@ assistantRouter.post('/analyses/:id/assistant', requireAuth, async (req, res) =>
     const versionActuelle = analyse.version_retenue_json?.texte
       ?? (analyse.corrected_version_possible === false ? null : (analyse.corrected_text ?? analyse.input_text))
 
+    if (demo && !(await reserverAppelDemo())) return res.status(429).json({ error: MESSAGE_QUOTA_DEMO })
     const brut = await assistantAvecClaude(analyse.channel, construireContexte({
       analyse,
       versionActuelle,
@@ -221,7 +223,9 @@ assistantRouter.post('/analyses/:id/assistant', requireAuth, async (req, res) =>
       if (avant.reecritures >= max) {
         return res.status(409).json({ error: `Vous avez utilisé les ${max} réécritures de ce message. Repartez de la version corrigée, ou lancez une nouvelle analyse.` })
       }
-      // La nouvelle version repasse par le moteur complet, comme un texte neuf.
+      // La nouvelle version repasse par le moteur complet, comme un texte neuf : c'est un
+      // second appel au modèle, compté lui aussi.
+      if (demo && !(await reserverAppelDemo())) return res.status(429).json({ error: MESSAGE_QUOTA_DEMO })
       const reverif = await analyseAvecClaude(version, analyse.channel, { timeoutMs: REVERIFICATION_TIMEOUT_MS })
       const risques = liste(reverif.risks)
       // Si la revérification relève des points et sait les corriger, c'est sa version

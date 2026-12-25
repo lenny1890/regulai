@@ -1,10 +1,5 @@
 import { query } from '../db.js'
-import { estCompteDemo } from '../lib/demo.js'
-
-// Le compte de démonstration est partagé par tous les visiteurs et n'a pas de quota
-// mensuel : sans plafond, n'importe qui pouvait lancer des appels au modèle en boucle,
-// aux frais de l'éditeur. Plafond global et journalier, réglable par variable d'env.
-const DEMO_QUOTA_JOUR = Number(process.env.DEMO_QUOTA_JOUR) || 100
+import { estCompteDemo, reserverAppelDemo, MESSAGE_QUOTA_DEMO } from '../lib/demo.js'
 
 const PLAN_LIMITS = { free: 5, starter: 30, business: Infinity, agency: Infinity }
 
@@ -41,16 +36,12 @@ export async function checkQuota(req, res, next) {
         limit,
       })
     }
-    if (await estCompteDemo(req.userId)) {
-    const j = await query(
-      "SELECT COUNT(*)::int AS n FROM analyses WHERE user_id = $1 AND created_at >= date_trunc('day', NOW())",
-      [req.userId]
-    )
-    if (j.rows[0].n >= DEMO_QUOTA_JOUR) {
-      return res.status(429).json({ error: 'La démonstration a atteint sa limite du jour. Réessayez demain.' })
+    // Les visiteurs n'ont pas de quota mensuel : c'est le plafond commun du jour qui
+    // protège le crédit de l'éditeur.
+    if (await estCompteDemo(req.userId) && !(await reserverAppelDemo())) {
+      return res.status(429).json({ error: MESSAGE_QUOTA_DEMO })
     }
-  }
-  req.userPlan = user.plan
+    req.userPlan = user.plan
     next()
   } catch (err) {
     console.error('Erreur checkQuota:', err.message)

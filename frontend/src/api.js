@@ -49,7 +49,8 @@ export async function ensureAuth() {
   if (accessToken) return
   if (_ensureAuthPromise) return _ensureAuthPromise
   _ensureAuthPromise = (async () => {
-    // 1. Session existante : le cookie de refresh suffit.
+    // 1. Session existante : le cookie de refresh suffit. Une panne passagère (429, 5xx,
+    // réseau) ne doit pas ouvrir une autre session : le visiteur perdrait ses analyses.
     try {
       const refresh = await fetch(`${BASE}/api/auth/refresh`, { method: 'POST', credentials: 'include' })
       if (refresh.ok) {
@@ -57,7 +58,8 @@ export async function ensureAuth() {
         setToken(t)
         return
       }
-    } catch { /* on tente la session d'essai ci-dessous */ }
+      if (refresh.status !== 401) return
+    } catch { return /* AuthGuard propose de réessayer */ }
 
     // 2. Premier passage : on ouvre une session d'essai. Le visiteur qui clique
     // sur « Essayer » doit pouvoir analyser un texte tout de suite, sans compte.
@@ -69,11 +71,11 @@ export async function ensureAuth() {
       }
     } catch { /* ignore : AuthGuard affichera l'erreur */ }
   })()
-  await _ensureAuthPromise
-  _ensureAuthPromise = null
+  try { await _ensureAuthPromise } finally { _ensureAuthPromise = null }
 }
 
 async function authFetch(path, options = {}, retried = false) {
+  const jetonEnvoye = accessToken
   const res = await fetch(`${BASE}${path}`, {
     ...options,
     credentials: 'include',
@@ -85,13 +87,10 @@ async function authFetch(path, options = {}, retried = false) {
   })
 
   if (res.status === 401 && !retried) {
-    const refresh = await fetch(`${BASE}/api/auth/refresh`, { method: 'POST', credentials: 'include' })
-    if (refresh.ok) {
-      const { accessToken: newToken } = await refresh.json()
-      setToken(newToken)
-      return authFetch(path, options, true)
-    }
-    setToken(null)
+    // Plusieurs requêtes peuvent expirer ensemble : une seule renouvelle la session.
+    if (accessToken === jetonEnvoye) setToken(null)
+    await ensureAuth()
+    if (accessToken) return authFetch(path, options, true)
     return new Response(null, { status: 401 })
   }
   return res

@@ -98,7 +98,7 @@ function MonAgence({ agence, onChange }) {
 
       {demo && (
         <p className="text-xs rounded-lg px-3 py-2 mb-4 bg-amber-50 text-amber-800 border border-amber-200">
-          Compte de démonstration partagé : le nom et le logo sont verrouillés pour que chaque visiteur voie la même chose.
+          Démonstration : le nom et le logo de l’agence ne sont pas modifiables.
           Avec votre propre compte, ce sont les vôtres qui figureront sur les rapports.
         </p>
       )}
@@ -429,7 +429,7 @@ export default function Dossiers() {
     return () => { annule = true }
   }, [tentativeAgence])
 
-  // Le compte de démonstration est partagé : le serveur refuse d'y créer, renommer
+  // Démonstration : le serveur refuse d'y créer, renommer
   // ou supprimer un dossier. Tant que l'on ne sait pas, on n'affiche pas ces actions ;
   // si l'identité n'a pas pu être chargée, on les garde (le serveur tranchera).
   const lectureSeule = Boolean(agence?.demo)

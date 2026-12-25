@@ -22,7 +22,7 @@ const EDITEUR = {
   adresse: E.VITE_EDITEUR_ADRESSE,
   email: E.VITE_CONTACT_EMAIL,
 }
-const MISE_A_JOUR = '18 novembre 2026'
+const MISE_A_JOUR = '25 décembre 2026'
 
 function Valeur({ v }) {
   return v ? <>{v}</> : <em style={{ color: 'var(--color-muted)' }}>information en cours de publication</em>
@@ -128,6 +128,7 @@ export function Confidentialite() {
       <Bloc titre="5. Combien de temps">
         <ul className="list-disc pl-5 flex flex-col gap-1">
           <li><strong>Analyses</strong> (texte, résultat, dossier de preuve rattaché) : effacées automatiquement 12 mois après leur création. Téléchargez les rapports que vous souhaitez garder.</li>
+          <li><strong>Démonstration sans inscription</strong> : chaque visiteur a son propre espace, invisible des autres. Il est effacé avec tout son contenu au bout de 7 jours environ.</li>
           <li><strong>Compte et espace</strong> : tant que le compte existe ; effacés sur simple demande.</li>
           <li><strong>Session</strong> : le jeton de connexion est gardé dans votre navigateur ; le cookie de renouvellement expire au bout de 30 jours.</li>
           <li><strong>Données de facturation</strong> : 10 ans, comme l’exige le Code de commerce.</li>

@@ -9,12 +9,11 @@ import { estUuid, nomPropre } from '../lib/validation.js'
 // d'un autre compte (on renvoie 404, sans révéler qu'il existe).
 export const clientsRouter = Router()
 
-// Plafond par compte. Le compte de démonstration étant partagé par tous les
-// visiteurs, sans plafond n'importe qui pourrait le remplir.
+// Plafond par compte : évite qu'un seul compte ne remplisse la base.
 const MAX_DOSSIERS = 50
 
 const demoLectureSeule = refuserCompteDemo(
-  'Le compte de démonstration est partagé : ses dossiers ne peuvent pas être créés, renommés ni supprimés.'
+  'Démonstration : les dossiers ne peuvent pas être créés, renommés ni supprimés.'
 )
 
 clientsRouter.get('/clients', requireAuth, async (req, res) => {

@@ -12,13 +12,12 @@ import { SQL_VERDICT, formaterAnalyse, JOINTURE_VERSION_RETENUE, COLONNES_VERSIO
 // qu'elle existe).
 export const campagnesRouter = Router()
 
-// Plafond par compte. Le compte de démonstration étant partagé par tous les
-// visiteurs, sans plafond n'importe qui pourrait le remplir.
+// Plafond par compte : évite qu'un seul compte ne remplisse la base.
 const MAX_CAMPAGNES = 200
 const NOM_MAX = 120
 
 const demoLectureSeule = refuserCompteDemo(
-  'Le compte de démonstration est partagé : ses campagnes ne peuvent pas être créées, renommées ni supprimées.'
+  'Démonstration : les campagnes ne peuvent pas être créées, renommées ni supprimées.'
 )
 
 const NOM_INVALIDE = `Nom de campagne invalide (1 à ${NOM_MAX} caractères)`

@@ -68,8 +68,7 @@ async function verifierCampagne(req, res, next) {
     if (req.body.client_id != null && r.rows[0].client_id && req.body.client_id !== r.rows[0].client_id) {
       return res.status(409).json({ error: "Cette campagne appartient au dossier d'un autre client" })
     }
-    // Compte de démonstration : ses campagnes sont vues et imprimées par tous les
-    // visiteurs. Un texte saisi par l'un finirait dans le rapport des suivants.
+    // Démonstration : la campagne d'exemple reste telle quelle.
     if (await estCompteDemo(req.userId)) {
       return res.status(403).json({ error: 'Démonstration : la campagne d’exemple est en lecture seule. Analysez votre message hors campagne.' })
     }
