@@ -1,102 +1,47 @@
-# RegulAI — Conformité des communications commerciales
+# RegulAI
 
-SaaS B2B qui analyse automatiquement les communications commerciales (emails, SMS, landing pages, publicités) pour détecter les non-conformités RGPD/CNIL et les signaler avec des recommandations concrètes.
+RegulAI contrôle les communications commerciales (email, SMS, page, publicité, script d'appel, formulaire) avant leur envoi. Pour chaque texte, l'outil relève les points d'attention, cite le texte de loi concerné et propose une version corrigée.
 
-## Stack
+Démo : https://regulai-five.vercel.app (sans inscription)
 
-| Couche | Technologie |
-|--------|------------|
-| Frontend | React + Vite + Tailwind v4 |
-| Backend | Node.js + Express |
-| ML Service | Python + FastAPI + Claude (Anthropic) |
-| Base de données | PostgreSQL |
-| Auth | JWT + refresh tokens |
+RegulAI est une aide au contrôle, pas un avis juridique.
 
-## Structure du projet
+## Fonctionnement
 
-```
-regulai/
-├── frontend/          # React + Vite (port 5173)
-├── backend/           # Node.js + Express (port 3001)
-├── ml-service/        # FastAPI + Claude (port 8001)
-└── docker-compose.yml # PostgreSQL (port 5434)
-```
+- **Fondements en liste fermée.** Le modèle choisit parmi les références de `backend/src/services/referentiel.js`. Il ne peut pas inventer un article de loi.
+- **Questions plutôt que conclusions.** Ce que le texte ne montre pas (prix des 30 derniers jours, origine d'un fichier) devient une question à poser au client.
+- **Rapport PDF** par message ou par campagne.
 
-## Lancer le projet en local
+## Technique
 
-### Prérequis
+| Partie | Outils |
+|---|---|
+| Interface | React, Vite, Tailwind |
+| Serveur | Node.js, Express |
+| Analyse | API Claude (Anthropic) |
+| Base | PostgreSQL |
+| Hébergement | Vercel, avec une base Neon |
 
-- Node.js 20+
-- Python 3.11+
-- Docker + Docker Compose
-- Clé API Anthropic
+Projet codé avec l'aide de Claude Code.
 
-### Installation
+## Lancer en local
+
+Il faut Node.js 20 ou plus, Docker et une clé API Anthropic.
 
 ```bash
-# 1. Démarrer la base de données
-docker compose up -d
-
-# 2. Backend
-cd backend
-cp .env.example .env   # Remplir DATABASE_URL, JWT_SECRET, ANTHROPIC_API_KEY
-npm install
-npm run dev
-
-# 3. ML Service
-cd ml-service
-cp .env.example .env   # Remplir ANTHROPIC_API_KEY
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8001
-
-# 4. Frontend
-cd frontend
-npm install
+docker compose up -d postgres
+npm install && npm install --prefix backend && npm install --prefix frontend
+cp backend/.env.example backend/.env   # puis remplir les valeurs
+npm run migrate
 npm run dev
 ```
 
-L'app est disponible sur `http://localhost:5173`.
+L'application s'ouvre sur http://localhost:5173. La base de `docker-compose.yml` écoute sur le port 5434.
 
-### Variables d'environnement
+## Tests
 
-**`backend/.env`**
-```env
-DATABASE_URL=postgresql://postgres:postgres@localhost:5434/regulai
-JWT_SECRET=your_secret_here
-JWT_REFRESH_SECRET=your_refresh_secret_here
-FRONTEND_URL=
+```bash
+npm run test:backend
 ```
 
-**`ml-service/.env`**
-```env
-ANTHROPIC_API_KEY=sk-ant-...
-```
-
-## Fonctionnalités
-
-- **Analyse IA** — Soumettre un texte marketing, obtenir un score de conformité 0-100 avec détail par domaine (mentions légales, données personnelles, droit de rétractation...)
-- **Recommandations** — Liste des risques détectés avec corrections suggérées
-- **Dashboard** — Historique des analyses, évolution du score dans le temps, répartition par canal
-- **Multi-canal** — Email, SMS, landing page, publicité, réseaux sociaux, influenceur
-
-## Pricing (roadmap)
-
-| Plan | Prix | Analyses/mois |
-|------|------|---------------|
-| Free | 0€ | 5 |
-| Pro | 39€ | 100 |
-| Business | 89€ | 500 |
-| Enterprise | 199€ | Illimité |
-
-## Roadmap
-
-- [x] Auth JWT + refresh tokens
-- [x] Analyse IA (score + recommandations)
-- [x] Dashboard avec graphiques SVG
-- [x] Design V2 (oklch, Layout B)
-- [ ] Stripe freemium
-- [ ] Déploiement Railway + Vercel
-
-## Licence
-
-MIT
+Les tests ont besoin d'une base PostgreSQL migrée. Ils n'appellent pas l'API Claude.

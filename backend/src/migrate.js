@@ -1,18 +1,13 @@
 import { readFileSync, readdirSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import pg from 'pg'
-import dotenv from 'dotenv'
-
-dotenv.config()
+// On réutilise le pool de db.js pour hériter de sa configuration SSL :
+// sans elle, les migrations échouent contre Neon (TLS obligatoire).
+import { pool } from './db.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
-const { Pool } = pg
-
 async function migrate() {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL })
-
   try {
     // Table de tracking des migrations
     await pool.query(`

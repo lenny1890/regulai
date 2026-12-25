@@ -8,9 +8,10 @@
   },
   "scripts": {
     "migrate": "node src/migrate.js",
-    "start": "node src/migrate.js && node src/server.js",
+    "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --experimental-vm-modules node_modules/.bin/jest --runInBand"
+    "test": "node --experimental-vm-modules node_modules/.bin/jest --runInBand",
+    "seed": "node src/seed.js"
   },
   "jest": {
     "testEnvironment": "node",

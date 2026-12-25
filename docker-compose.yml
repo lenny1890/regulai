@@ -26,7 +26,8 @@ services:
       NODE_ENV: production
       JWT_SECRET: dev_jwt_secret_change_in_prod
       JWT_REFRESH_SECRET: dev_jwt_refresh_secret_change_in_prod
-      ML_SERVICE_URL: http://ml-service:8001
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-sonnet-5}
       FRONTEND_URL: http://localhost:5173
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
@@ -36,24 +37,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      ml-service:
-        condition: service_healthy
-
-  ml-service:
-    build:
-      context: ./ml-service
-      dockerfile: Dockerfile
-    ports:
-      - "8001:8001"
-    environment:
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
-      PORT: 8001
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/health')\""]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
 
 volumes:
   postgres_data:

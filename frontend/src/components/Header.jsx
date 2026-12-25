@@ -1,8 +1,8 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { logout } from '../api'
+import { Link, useLocation } from 'react-router-dom'
 
 const NAV = [
   { path: '/app',        label: 'Analyser' },
+  { path: '/dossiers',   label: 'Dossiers' },
   { path: '/historique', label: 'Historique' },
   { path: '/dashboard',  label: 'Tableau de bord' },
   { path: '/pricing',    label: 'Tarifs' },
@@ -10,12 +10,6 @@ const NAV = [
 
 export default function Header() {
   const { pathname } = useLocation()
-  const navigate = useNavigate()
-
-  function handleLogout() {
-    logout()
-    navigate('/login', { replace: true })
-  }
 
   return (
     <header
@@ -48,7 +42,7 @@ export default function Header() {
           <span className="text-sm font-extrabold text-text tracking-tight">RegulAI</span>
         </div>
 
-        {/* Nav + logout */}
+        {/* Nav + retour au site */}
         <div className="flex items-center gap-0.5">
           {/* Desktop nav */}
           <nav className="hidden sm:flex items-center gap-0.5">
@@ -93,17 +87,17 @@ export default function Header() {
             })}
           </nav>
 
-          <button
-            onClick={handleLogout}
-            aria-label="Se déconnecter"
-            title="Se déconnecter"
+          <Link
+            to="/"
+            aria-label="Retour au site"
+            title="Retour au site"
             className="ml-1.5 p-2 rounded-lg text-muted hover:text-text hover:bg-page-bg transition-colors"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round"
-                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h3a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1h3a1 1 0 001-1V10" />
             </svg>
-          </button>
+          </Link>
         </div>
       </div>
     </header>

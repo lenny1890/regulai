@@ -4,29 +4,12 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { api } from '../api'
 import Header from '../components/Header'
+import { VERDICTS, verdictDe, libelleDuVerdict } from '../lib/glossaire'
+import VerdictBadge from '../components/VerdictBadge'
 
-const LEVEL_OPTIONS = ['Tous les niveaux', 'Conforme', 'Modéré', 'Élevé']
-
-function scoreToBadge(score) {
-  if (score >= 80) return {
-    label: 'Conforme',
-    cls: 'bg-emerald-100 text-emerald-700',
-    squareCls: 'bg-emerald-50 text-emerald-600 border-emerald-200',
-    level: 'Conforme',
-  }
-  if (score >= 50) return {
-    label: 'Risque modéré',
-    cls: 'bg-orange-100 text-orange-700',
-    squareCls: 'bg-orange-50 text-orange-600 border-orange-200',
-    level: 'Modéré',
-  }
-  return {
-    label: 'Risque élevé',
-    cls: 'bg-red-100 text-red-700',
-    squareCls: 'bg-red-50 text-red-600 border-red-200',
-    level: 'Élevé',
-  }
-}
+// Le filtre porte sur le verdict (clé stable), qui remplace le score à l'affichage.
+const TOUS = 'tous'
+const FILTRES = [{ cle: TOUS, label: 'Tous les verdicts' }, ...Object.values(VERDICTS)]
 
 function getRegulations(risks_json) {
   const domains = new Set()
@@ -55,10 +38,9 @@ function exportSinglePDF(a) {
   let y = 32
   doc.setTextColor(15, 23, 42)
 
-  const badge = scoreToBadge(a.score)
   doc.setFontSize(11)
   doc.setFont('helvetica', 'bold')
-  doc.text(`Score : ${a.score}/100 \u2014 ${badge.label}`, margin, y)
+  doc.text(`Verdict : ${libelleDuVerdict(a)}`, margin, y)
   y += 8
 
   if (a.headline) {
@@ -87,15 +69,16 @@ function exportSinglePDF(a) {
     y = doc.lastAutoTable.finalY + 8
   }
 
-  if (a.corrected_text) {
+  const livre = a.version_retenue?.texte ?? a.corrected_text
+  if (livre) {
     if (y > 240) { doc.addPage(); y = 20 }
     doc.setFontSize(10)
     doc.setFont('helvetica', 'bold')
-    doc.text('Version conforme publiable', margin, y)
+    doc.text(a.version_retenue ? 'Version retenue (revérifiée)' : 'Version corrigée proposée', margin, y)
     y += 6
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9)
-    const lines = doc.splitTextToSize(a.corrected_text, pageW - margin * 2)
+    const lines = doc.splitTextToSize(livre, pageW - margin * 2)
     doc.text(lines, margin, y)
   }
 
@@ -127,13 +110,12 @@ function exportBulkPDF(analyses) {
 
   autoTable(doc, {
     startY: 30,
-    head: [['Date', 'Résumé', 'Canal', 'Score', 'Niveau']],
+    head: [['Date', 'Résumé', 'Canal', 'Verdict']],
     body: analyses.map(a => [
       new Date(a.created_at).toLocaleDateString('fr-FR'),
       a.headline || a.channel || '',
       a.channel || '',
-      `${a.score}/100`,
-      scoreToBadge(a.score).label,
+      libelleDuVerdict(a),
     ]),
     theme: 'striped',
     headStyles: { fillColor: [30, 58, 95], textColor: 255, fontSize: 8, fontStyle: 'bold' },
@@ -171,7 +153,6 @@ function AnalysisModal({ id, onClose }) {
     return () => document.removeEventListener('keydown', handleKey)
   }, [handleKey])
 
-  const badge = analysis ? scoreToBadge(analysis.score) : null
   const risks = analysis ? (Array.isArray(analysis.risks_json) ? analysis.risks_json : []) : []
   const regs = analysis ? getRegulations(analysis.risks_json) : []
 
@@ -212,12 +193,12 @@ function AnalysisModal({ id, onClose }) {
 
           {!loading && analysis && (
             <>
-              {/* Score + badge */}
-              <div className="flex items-center justify-between">
-                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${badge.cls}`}>
-                  {badge.label}
-                </span>
-                <span className="text-3xl font-bold text-text">{analysis.score}/100</span>
+              {/* Verdict, et réouverture dans l'écran de résultat (assistant, version retenue) */}
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <VerdictBadge analyse={analysis} />
+                <Link to={`/app?analyse=${analysis.id}`} className="text-sm font-semibold text-primary hover:underline">
+                  Ouvrir le résultat →
+                </Link>
               </div>
 
               {/* Résumé */}
@@ -249,16 +230,16 @@ function AnalysisModal({ id, onClose }) {
               )}
 
               {/* Version corrigée */}
-              {analysis.corrected_text && (
+              {(analysis.version_retenue?.texte ?? analysis.corrected_text) && (
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
-                    <p className="text-xs font-semibold text-muted uppercase tracking-wider">Version corrigée</p>
+                    <p className="text-xs font-semibold text-muted uppercase tracking-wider">{analysis.version_retenue ? 'Version retenue' : 'Version corrigée'}</p>
                   </div>
                   <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
-                    <p className="text-sm text-text leading-relaxed">{analysis.corrected_text}</p>
+                    <p className="text-sm text-text leading-relaxed" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{analysis.version_retenue?.texte ?? analysis.corrected_text}</p>
                   </div>
                 </div>
               )}
@@ -337,7 +318,7 @@ export default function History() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
-  const [levelFilter, setLevelFilter] = useState('Tous les niveaux')
+  const [levelFilter, setLevelFilter] = useState(TOUS)
   const [selected, setSelected] = useState(new Set())
   const [modalId, setModalId] = useState(null)
 
@@ -349,9 +330,7 @@ export default function History() {
   }, [])
 
   const history = (data?.history || []).filter(a => {
-    if (levelFilter !== 'Tous les niveaux') {
-      if (scoreToBadge(a.score).level !== levelFilter) return false
-    }
+    if (levelFilter !== TOUS && verdictDe(a) !== levelFilter) return false
     if (search.trim()) {
       const s = search.toLowerCase()
       return (
@@ -446,7 +425,7 @@ export default function History() {
               onChange={e => setLevelFilter(e.target.value)}
               className="pl-3 pr-8 py-2 border border-border rounded-lg text-sm text-text bg-surface focus:outline-none focus:border-blue-400 cursor-pointer"
             >
-              {LEVEL_OPTIONS.map(o => <option key={o}>{o}</option>)}
+              {FILTRES.map(o => <option key={o.cle} value={o.cle}>{o.label}</option>)}
             </select>
           </div>
 
@@ -466,7 +445,7 @@ export default function History() {
                   d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
               <p className="text-sm text-muted">
-                {search || levelFilter !== 'Tous les niveaux'
+                {search || levelFilter !== TOUS
                   ? 'Aucun résultat pour cette recherche.'
                   : "Aucune analyse enregistrée. Les analyses effectuées apparaîtront ici."}
               </p>
@@ -477,7 +456,6 @@ export default function History() {
           {!loading && history.length > 0 && (
             <div className="flex flex-col gap-3 p-4">
               {history.map(a => {
-                const badge = scoreToBadge(a.score)
                 const isChecked = selected.has(a.id)
                 const regs = getRegulations(a.risks_json)
 
@@ -494,12 +472,6 @@ export default function History() {
                       className="mt-1.5 w-4 h-4 rounded border-border text-primary accent-primary cursor-pointer flex-shrink-0"
                     />
 
-                    {/* Square score badge */}
-                    <div className={`w-11 h-11 rounded-lg border flex flex-col items-center justify-center flex-shrink-0 ${badge.squareCls}`}>
-                      <span className="text-base font-extrabold leading-none">{a.score}</span>
-                      <span className="text-[9px] font-medium opacity-70 mt-0.5">/100</span>
-                    </div>
-
                     {/* Content */}
                     <div className="flex-1 min-w-0">
                       {/* Headline + badge */}
@@ -507,9 +479,7 @@ export default function History() {
                         <p className="text-sm font-semibold text-text leading-snug">
                           {a.headline || <span className="text-muted font-normal italic capitalize">{a.channel}</span>}
                         </p>
-                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-md ${badge.cls}`}>
-                          {badge.label}
-                        </span>
+                        <VerdictBadge analyse={a} />
                       </div>
 
                       {/* Date + canal */}

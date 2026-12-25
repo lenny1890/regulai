@@ -11,4 +11,5 @@ dist/
 .gstack/
 coverage/
 .pytest_cache/
+.vercel
 .remember/

@@ -7,21 +7,28 @@ export const billingRouter = Router()
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_placeholder')
 
+// Grille alignée sur frontend/src/pages/Pricing.jsx (8 octobre 2026).
+//
+// RÈGLE : un plan n'est achetable que si `purchasable` est vrai ET que l'identifiant
+// de prix Stripe correspond au prix affiché. Le prix facturé est celui de l'objet Price
+// Stripe, pas le champ `price` ci-dessous : si les deux divergent, la page annonce un
+// montant et la carte en débite un autre. Avant d'ouvrir un plan :
+//   1. créer dans Stripe un Price au montant exact de `price` ;
+//   2. renseigner la variable STRIPE_*_PRICE_ID correspondante ;
+//   3. passer `purchasable` à true, ici ET dans la page de tarifs.
+// Aucun plan n'est achetable tant que le projet n'est pas lancé.
 const PLANS = {
   starter: {
     name: 'Starter',
     priceId: process.env.STRIPE_STARTER_PRICE_ID,
-    price: 39,
-  },
-  business: {
-    name: 'Business',
-    priceId: process.env.STRIPE_BUSINESS_PRICE_ID,
-    price: 89,
+    price: 29,
+    purchasable: false,
   },
   agency: {
-    name: 'Agency',
+    name: 'Agence',
     priceId: process.env.STRIPE_AGENCY_PRICE_ID,
-    price: 199,
+    price: 79,
+    purchasable: false,
   },
 }
 
@@ -56,7 +63,12 @@ billingRouter.get('/billing/status', requireAuth, async (req, res) => {
 // Créer une session de checkout Stripe
 billingRouter.post('/billing/checkout', requireAuth, async (req, res) => {
   const { plan } = req.body
-  if (!PLANS[plan]) return res.status(400).json({ error: 'Plan invalide' })
+  // Contrôle côté serveur : le bouton désactivé dans l'interface n'est qu'un confort,
+  // un appel direct à l'API ne doit pas permettre d'acheter un plan fermé.
+  if (!Object.hasOwn(PLANS, plan)) return res.status(400).json({ error: 'Plan invalide' })
+  if (!PLANS[plan].purchasable) {
+    return res.status(409).json({ error: "Ce plan n'est pas encore disponible à l'achat" })
+  }
   if (!PLANS[plan].priceId) {
     return res.status(503).json({ error: 'Billing non configuré' })
   }
@@ -127,14 +139,13 @@ billingRouter.post(
     const sig = req.headers['stripe-signature']
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
 
+    // Un événement non signé peut venir de n'importe qui : sans secret, la route est fermée.
+    if (!webhookSecret) return res.status(503).json({ error: 'Webhook désactivé : STRIPE_WEBHOOK_SECRET absent' })
+    if (!sig) return res.status(400).json({ error: 'Signature Stripe manquante' })
+
     let event
     try {
-      if (webhookSecret && sig) {
-        event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret)
-      } else {
-        // Mode dev sans signature (ne jamais faire ça en prod)
-        event = req.body
-      }
+      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret)
     } catch (err) {
       return res.status(400).json({ error: `Webhook Error: ${err.message}` })
     }
@@ -146,6 +157,11 @@ billingRouter.post(
           const userId = session.metadata?.user_id
           const plan = session.metadata?.plan
           if (!userId || !plan) break
+          // Liste blanche : on n'écrit jamais en base un plan qui n'existe pas côté serveur.
+          if (!Object.hasOwn(PLANS, plan)) {
+            console.error('[billing] webhook : plan inconnu ignoré :', plan)
+            break
+          }
 
           // Mettre à jour le plan utilisateur
           await query('UPDATE users SET plan = $1 WHERE id = $2', [plan, userId])

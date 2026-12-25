@@ -2,78 +2,33 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import Header from '../components/Header'
+import { VERDICTS } from '../lib/glossaire'
+import VerdictBadge from '../components/VerdictBadge'
 
 const CHANNEL_LABEL = { email: 'Email', sms: 'SMS', landing: 'Landing', publicite: 'Pub', social: 'Social', influenceur: 'Influence', autre: 'Autre' }
 const CHANNEL_COLOR = { email: 'oklch(0.46 0.19 268)', sms: 'oklch(0.42 0.18 295)', landing: 'oklch(0.42 0.18 220)', publicite: 'oklch(0.50 0.18 62)', social: 'oklch(0.44 0.16 148)', influenceur: 'oklch(0.48 0.18 12)', autre: 'oklch(0.50 0.01 268)' }
 
-function ScoreBadge({ score }) {
-  if (score >= 80) return <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700">Conforme</span>
-  if (score >= 50) return <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-orange-100 text-orange-700">Modéré</span>
-  return <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-red-100 text-red-700">Élevé</span>
-}
+// Répartition des analyses par verdict : elle remplace le score moyen et son évolution,
+// qui ne s'affichent plus (cahier des charges du 18/11/2026).
+const COULEUR_VERDICT = { revoir: 'var(--color-stop)', corriger: 'var(--color-warn)', rien: 'var(--color-ok)' }
 
-// Pure SVG line chart with area fill
-function SvgLineChart({ data }) {
-  const W = 400, H = 140, PAD = { top: 10, right: 10, bottom: 28, left: 36 }
-  const innerW = W - PAD.left - PAD.right
-  const innerH = H - PAD.top - PAD.bottom
-
-  if (!data || data.length < 2) return (
-    <div style={{ height: H, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <span className="text-xs text-muted">Pas assez de données</span>
-    </div>
-  )
-
-  const values = data.map(d => d.avg_score)
-  const minV = 0, maxV = 100
-  const xStep = innerW / (data.length - 1)
-
-  const toX = i => PAD.left + i * xStep
-  const toY = v => PAD.top + innerH - ((v - minV) / (maxV - minV)) * innerH
-
-  const pts = data.map((d, i) => `${toX(i)},${toY(d.avg_score)}`).join(' ')
-  const areaPath = [
-    `${toX(0)},${PAD.top + innerH}`,
-    ...data.map((d, i) => `${toX(i)},${toY(d.avg_score)}`),
-    `${toX(data.length - 1)},${PAD.top + innerH}`,
-  ].join(' ')
-
-  const yTicks = [0, 25, 50, 75, 100]
-  const xTicks = data.filter((_, i) => i === 0 || i === Math.floor(data.length / 2) || i === data.length - 1)
-    .map((d, _, arr) => {
-      const i = data.indexOf(d)
-      const dt = new Date(d.day)
-      return { x: toX(i), label: `${dt.getDate()}/${dt.getMonth() + 1}` }
-    })
-
+function BarresVerdicts({ kpis }) {
+  const lignes = Object.values(VERDICTS).map(v => ({ ...v, n: kpis[`${v.cle}_count`] ?? 0 }))
+  const max = Math.max(1, ...lignes.map(l => l.n))
   return (
-    <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ overflow: 'visible' }}>
-      <defs>
-        <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="oklch(0.46 0.19 268)" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="oklch(0.46 0.19 268)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {/* Grid lines */}
-      {yTicks.map(v => (
-        <g key={v}>
-          <line x1={PAD.left} y1={toY(v)} x2={PAD.left + innerW} y2={toY(v)} stroke="oklch(0.89 0.012 268)" strokeWidth={0.8} />
-          <text x={PAD.left - 6} y={toY(v) + 3.5} textAnchor="end" fontSize={9} fill="oklch(0.52 0.018 268)">{v}</text>
-        </g>
+    <ul className="flex flex-col gap-3" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      {lignes.map(l => (
+        <li key={l.cle} className="flex flex-col gap-1 min-w-0">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-text">{l.label}</span>
+            <span className="font-semibold text-muted tabular-nums">{l.n}</span>
+          </div>
+          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div className="h-full rounded-full" style={{ width: `${(l.n / max) * 100}%`, background: COULEUR_VERDICT[l.cle] }} />
+          </div>
+        </li>
       ))}
-      {/* Area fill */}
-      <polygon points={areaPath} fill="url(#areaGrad)" />
-      {/* Line */}
-      <polyline points={pts} fill="none" stroke="oklch(0.46 0.19 268)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-      {/* Dots on data points */}
-      {data.map((d, i) => (
-        <circle key={i} cx={toX(i)} cy={toY(d.avg_score)} r={2.5} fill="oklch(0.46 0.19 268)" />
-      ))}
-      {/* X axis labels */}
-      {xTicks.map(({ x, label }, i) => (
-        <text key={i} x={x} y={H - 6} textAnchor="middle" fontSize={9} fill="oklch(0.52 0.018 268)">{label}</text>
-      ))}
-    </svg>
+    </ul>
   )
 }
 
@@ -136,7 +91,6 @@ export default function Dashboard() {
 
   const { kpis, history } = data
   const hasAnalyses = history.length > 0
-  const scoreEvolution = data.score_evolution || []
   const topIssues = data.top_issues || []
 
   return (
@@ -212,12 +166,10 @@ export default function Dashboard() {
             {/* KPIs */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
               {[
-                { label: 'Analyses (30j)',     value: kpis.total_analyses },
-                { label: 'Score moyen',        value: kpis.avg_score ? `${kpis.avg_score}/100` : '—' },
-                { label: 'Conformes',          value: kpis.compliant_count },
-                { label: 'Approuvées',         value: kpis.approved_count ?? '—' },
+                { label: 'Analyses (30j)', value: kpis.total_analyses },
+                ...Object.values(VERDICTS).map(v => ({ label: v.label, value: kpis[`${v.cle}_count`] ?? 0 })),
               ].map(({ label, value }) => (
-                <div key={label} className="bg-surface border border-border rounded-xl p-5 shadow-sm">
+                <div key={label} className="bg-surface border border-border rounded-xl p-5 shadow-sm min-w-0">
                   <p className="text-xs text-muted mb-1.5">{label}</p>
                   <p className="text-3xl font-extrabold text-text">{value}</p>
                 </div>
@@ -227,15 +179,15 @@ export default function Dashboard() {
             {/* Charts row */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
 
-              {/* Score evolution */}
-              <div className="bg-surface border border-border rounded-xl shadow-sm p-5">
-                <h2 className="text-sm font-semibold text-text mb-1">Évolution du score (30j)</h2>
-                <p className="text-xs text-muted mb-4">Score moyen par jour sur la période</p>
-                <SvgLineChart data={scoreEvolution} />
+              {/* Répartition par verdict */}
+              <div className="bg-surface border border-border rounded-xl shadow-sm p-5 min-w-0">
+                <h2 className="text-sm font-semibold text-text mb-1">Analyses par verdict (30j)</h2>
+                <p className="text-xs text-muted mb-4">Ce que demandent vos messages avant l’envoi</p>
+                <BarresVerdicts kpis={kpis} />
               </div>
 
               {/* Bar chart by channel */}
-              <div className="bg-surface border border-border rounded-xl shadow-sm p-5">
+              <div className="bg-surface border border-border rounded-xl shadow-sm p-5 min-w-0">
                 <h2 className="text-sm font-semibold text-text mb-1">Analyses par canal</h2>
                 <p className="text-xs text-muted mb-4">Volume analysé par type de communication</p>
                 <SvgBarChart history={history} />
@@ -287,31 +239,31 @@ export default function Dashboard() {
                   Voir tout →
                 </Link>
               </div>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-slate-50">
-                    {['Date', 'Canal', 'Score', 'Risques', 'Niveau'].map(h => (
+                    {['Date', 'Canal', 'Risques', 'Verdict'].map(h => (
                       <th key={h} className="px-5 py-3 text-left text-xs font-semibold text-muted uppercase tracking-wider">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {history.slice(0, 5).map((a, i) => {
-                    const scoreColor = a.score >= 80 ? 'text-emerald-600' : a.score >= 50 ? 'text-orange-500' : 'text-red-500'
                     return (
                       <tr key={a.id} className={`hover:bg-slate-50 transition-colors ${i > 0 ? 'border-t border-border' : ''}`}>
                         <td className="px-5 py-3.5 text-muted text-xs">
                           {new Date(a.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                         </td>
                         <td className="px-5 py-3.5 text-text capitalize">{a.channel}</td>
-                        <td className={`px-5 py-3.5 font-semibold ${scoreColor}`}>{a.score}</td>
                         <td className="px-5 py-3.5 text-muted">{a.risks_json?.length ?? 0}</td>
-                        <td className="px-5 py-3.5"><ScoreBadge score={a.score} /></td>
+                        <td className="px-5 py-3.5"><VerdictBadge analyse={a} /></td>
                       </tr>
                     )
                   })}
                 </tbody>
               </table>
+              </div>
             </div>
           </>
         )}

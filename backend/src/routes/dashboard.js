@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { requireAuth } from '../middleware/auth.js'
 import { query } from '../db.js'
+import { SQL_VERDICT, verdictDe } from '../services/resultat.js'
 
 export const dashboardRouter = Router()
 
@@ -11,15 +12,22 @@ dashboardRouter.get('/dashboard', requireAuth, async (req, res) => {
         `SELECT
           COUNT(*)::int AS total_analyses,
           ROUND(AVG(score))::int AS avg_score,
-          COUNT(*) FILTER (WHERE score >= 80)::int AS compliant_count,
-          COUNT(*) FILTER (WHERE score < 50)::int AS risk_count,
-          COUNT(*) FILTER (WHERE is_approved = true)::int AS approved_count
-         FROM analyses
+          -- Seuils alignés sur les bandes de score.js (85 / 70 / 40). Ils étaient
+          -- restés à 80 et 50, si bien que le tableau de bord et la page d'analyse
+          -- pouvaient rendre deux verdicts différents pour la même analyse.
+          COUNT(*) FILTER (WHERE score >= 85)::int AS publiable_count,
+          COUNT(*) FILTER (WHERE score < 40)::int AS ne_pas_publier_count,
+          COUNT(*) FILTER (WHERE is_approved = true)::int AS approved_count,
+          -- Le score n'est plus affiché : l'écran montre le nombre d'analyses par verdict.
+          COUNT(*) FILTER (WHERE ${SQL_VERDICT} = 'revoir')::int AS revoir_count,
+          COUNT(*) FILTER (WHERE ${SQL_VERDICT} = 'corriger')::int AS corriger_count,
+          COUNT(*) FILTER (WHERE ${SQL_VERDICT} = 'rien')::int AS rien_count
+         FROM analyses a
          WHERE user_id = $1 AND created_at > NOW() - INTERVAL '30 days'`,
         [req.userId]
       ),
       query(
-        `SELECT id, channel, score, headline, risks_json, is_approved, created_at
+        `SELECT id, channel, score, headline, risks_json, is_approved, created_at, verdict, corrected_version_possible
          FROM analyses WHERE user_id = $1
          ORDER BY created_at DESC LIMIT 20`,
         [req.userId]
@@ -44,7 +52,7 @@ dashboardRouter.get('/dashboard', requireAuth, async (req, res) => {
       ),
     ])
 
-    const { total_analyses, avg_score, compliant_count, risk_count, approved_count } = kpis.rows[0]
+    const { total_analyses, avg_score, publiable_count, ne_pas_publier_count, approved_count, revoir_count, corriger_count, rien_count } = kpis.rows[0]
 
     // Agrégation top issues
     const issueMap = {}
@@ -64,16 +72,20 @@ dashboardRouter.get('/dashboard', requireAuth, async (req, res) => {
       kpis: {
         total_analyses,
         avg_score: avg_score ?? 0,
-        compliant_count,
-        risk_count,
+        publiable_count,
+        ne_pas_publier_count,
         approved_count,
-        compliance_rate: total_analyses > 0 ? Math.round((compliant_count / total_analyses) * 100) : 0,
+        publiable_rate: total_analyses > 0 ? Math.round((publiable_count / total_analyses) * 100) : 0,
+        revoir_count,
+        corriger_count,
+        rien_count,
       },
-      history: history.rows,
+      history: history.rows.map(l => ({ ...l, verdict: verdictDe(l) })),
       top_issues: topIssuesList,
       score_evolution: scoreEvolution.rows,
     })
-  } catch {
+  } catch (err) {
+    console.error('[dashboard] :', err.message)
     res.status(500).json({ error: 'Erreur serveur' })
   }
 })
