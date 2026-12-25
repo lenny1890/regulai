@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { toast } from 'sonner'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as pdfjsLib from 'pdfjs-dist'
+// Servi avec le site : même version que la bibliothèque, sans dépendre d'un CDN.
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { api } from '../api'
 import { saveDraft, loadDraft, clearDraft } from '../lib/draft'
 import { generateReportPDF, resultatDepuisLigne } from '../lib/generatePDF'
@@ -13,8 +15,7 @@ import Header from '../components/Header'
 import Assistant from '../components/Assistant'
 import VerdictBadge from '../components/VerdictBadge'
 
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-  `//unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.js`
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
 const MAX_CHARS = 10000
 const REG_TAGS = ['RGPD', 'CNIL', 'Code de la consommation', 'LCEN', 'ARPP']
@@ -82,7 +83,7 @@ async function extractPdfText(file) {
     const content = await page.getTextContent()
     text += content.items.map(item => item.str).join(' ') + '\n'
   }
-  return text.trim()
+  return { texte: text.trim(), pages: pdf.numPages }
 }
 
 // ── Templates Modal ────────────────────────────────────────────────────────────
@@ -1263,12 +1264,8 @@ export default function Analyse() {
     const file = e.target.files?.[0]
     if (!file) return
     try {
-      const extracted = await extractPdfText(file)
-      const pages = (await (() => {
-        return pdfjsLib.getDocument({ data: file.arrayBuffer?.() ?? new ArrayBuffer(0) }).promise
-          .then(p => p.numPages).catch(() => 1)
-      })())
-      handleSetText(extracted.slice(0, MAX_CHARS))
+      const { texte, pages } = await extractPdfText(file)
+      handleSetText(texte.slice(0, MAX_CHARS))
       toast.success(`PDF importé — ${pages} page${pages > 1 ? 's' : ''} extraite${pages > 1 ? 's' : ''}`)
     } catch {
       toast.error('Impossible de lire ce PDF — copiez-collez le texte directement.')

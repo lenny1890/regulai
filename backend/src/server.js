@@ -1,7 +1,7 @@
 import express from 'express'
 import cookieParser from 'cookie-parser'
 import cors from 'cors'
-import rateLimit from 'express-rate-limit'
+import { rateLimit } from 'express-rate-limit'
 import { authRouter } from './routes/auth.js'
 import { analyseRouter } from './routes/analyse.js'
 import { dashboardRouter } from './routes/dashboard.js'
