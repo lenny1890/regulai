@@ -153,18 +153,6 @@ function Hero() {
               Voir comment ça marche
             </a>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ display: 'flex' }}>
-              {['#1e3a5f', '#2a4f7c', '#10b981', '#0ea5e9'].map((c, i) => (
-                <div key={i} style={{ width: 28, height: 28, borderRadius: '50%', background: c, border: '2px solid #fff', marginLeft: i ? -8 : 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, color: '#fff' }}>
-                  {['ML', 'SR', 'AD', 'PB'][i]}
-                </div>
-              ))}
-            </div>
-            <div style={{ fontSize: 13, color: '#6b7280' }}>
-              <strong style={{ color: navy }}>Déjà utilisé</strong> par des équipes marketing en France
-            </div>
-          </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'center' }}>
           <HeroMockup score={75} />
@@ -350,7 +338,7 @@ function Regulations() {
             <div key={i} style={{ background: colors[i].bg, color: colors[i].text, border: `1px solid ${colors[i].border}`, borderRadius: 20, padding: '8px 18px', fontWeight: 700, fontSize: 14 }}>{r}</div>
           ))}
         </div>
-        <p style={{ marginTop: 28, fontSize: 13, color: '#9ca3af' }}>Mis à jour en continu par notre équipe juridique. Prochainement : DSA, DMA, AI Act.</p>
+        <p style={{ marginTop: 28, fontSize: 13, color: '#9ca3af' }}>Prochainement : DSA, DMA, AI Act.</p>
       </div>
     </section>
   )
@@ -401,7 +389,7 @@ function FinalCTA() {
           Protégez vos communications<br />dès aujourd'hui
         </h2>
         <p style={{ fontSize: 16, color: '#94a3b8', marginBottom: 36, lineHeight: 1.6 }}>
-          Rejoignez les équipes marketing françaises qui utilisent RegulAI pour publier en confiance — sans juriste, sans délai.
+          Vérifiez vos emails, SMS et publicités avant de les publier.
         </p>
         <Link to="/register" style={{ textDecoration: 'none', background: '#fff', color: navy, fontWeight: 800, fontSize: 16, padding: '16px 36px', borderRadius: btnRadius, boxShadow: '0 8px 32px rgba(0,0,0,.3)', display: 'inline-block' }}
           onMouseEnter={e => { e.currentTarget.style.background = '#f0f9ff'; e.currentTarget.style.transform = 'translateY(-2px)' }}
